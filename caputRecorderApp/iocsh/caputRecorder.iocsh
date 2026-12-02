@@ -11,7 +11,7 @@
 
 #- trap listener
 dbLoadRecords("$(CAPUTRECORDER)/caputRecorderApp/Db/caputPoster.db","P=$(PREFIX),N=300")
-doAfterIocInit("registerCaputRecorderTrapListener('$(PREFIX)caputRecorderCommand')")
+afterIocRunning("registerCaputRecorderTrapListener('$(PREFIX)caputRecorderCommand')")
 
 #- GUI database
 dbLoadRecords("$(CAPUTRECORDER)/caputRecorderApp/Db/caputRecorder.db","P=$(PREFIX),N=300")
