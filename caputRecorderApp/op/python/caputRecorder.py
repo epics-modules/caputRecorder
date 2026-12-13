@@ -93,6 +93,11 @@ forbiddenHosts = []
 
 commandMonitorList = []
 
+# After a macro reload, caputRecorderNeedRefresh is re-pulsed periodically until
+# this deadline, so screens opened shortly after the reload still catch the prompt.
+refreshRepulseSeconds = 30
+refreshRepulseUntil = 0
+
 timeOfLastPut = None
 recordTiming = 0
 waitCompletion = 1
@@ -594,6 +599,7 @@ def reloadMacros():
 	global macros
 	global debug, prefix, macroFunctionNames, macroFunctions, menuFields
 	global _macroFunctionNames, _macroFunctions, connected
+	global refreshRepulseUntil
 
 	if debug: print "reloadMacros:entry"
 	if not connected:
@@ -650,6 +656,10 @@ def reloadMacros():
 
 	selectMacro()
 	epics.caput(prefix+"caputRecorderUserMessage", "Macro (re)load succeeded")
+	# Flash the refresh prompt now, and re-pulse it for a while (see heartbeat())
+	# so screens opened shortly after this reload also see it. There is no per-client
+	# state, so the prompt cannot be targeted at a single stale screen.
+	refreshRepulseUntil = time.time() + refreshRepulseSeconds
 	epics.caput(prefix+"caputRecorderNeedRefresh", 1)
 	epics.caput(prefix+"caputRecorderReloadMacros", 0)
 
@@ -823,6 +833,12 @@ def heartbeat():
 				if debug: print "caputRecorder: exiting"
 				exitProgram = 1
 				wake.set()
+
+		# Re-pulse the refresh prompt for a while after a macro reload, so screens
+		# opened within the window still see it (replaces the old SubMLIS detection
+		# of newly connected clients).
+		if time.time() < refreshRepulseUntil:
+			epics.caput(prefix+"caputRecorderNeedRefresh", 1)
 
 		# While we're here, make sure we haven't missed any monitors on caputRecorderStartTime
 		ts = epics.caget(prefix+"caputRecorderStartTime")

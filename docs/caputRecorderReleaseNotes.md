@@ -13,6 +13,20 @@ nav_order: 2
 - TOC
 {:toc}
 
+## Release 1-7-7
+
+- **Removed subMLIS.c and the MLIS-introspection refresh mechanism** --
+  Deleted `subMLIS.c`, the `caputRecorderSubMLIS` sub record, and the
+  `caputRecorderRefreshed`/`caputRecorderRefreshedPut` chain records. These
+  walked a record's monitor list using the private `evSubscrip` structure to
+  detect new clients, which was racy (traversed without the monitor lock) and
+  broke repeatedly as the `evSubscrip` definition shifted across base versions
+  (issues #4 and #8). The "refresh macro menu" prompt is now driven explicitly
+  by `caputRecorder.py`: it pulses `caputRecorderNeedRefresh` on a macro reload
+  and re-pulses it for a short window so screens opened shortly afterward also see
+  the prompt. Because the prompt is a single shared record, it is advisory and not
+  targeted at individual stale screens.
+
 ## Release 1-7-6
 
 - **subMLIS structure rename** -- Renamed internal structure in

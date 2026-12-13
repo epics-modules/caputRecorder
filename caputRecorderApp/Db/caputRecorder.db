@@ -15,18 +15,6 @@ record(bo, "$(P)caputRecorderRecordTiming") {
 	field(ONAM, "Yes")
 }
 
-record(sub, "$(P)caputRecorderSubMLIS") {
-	field(SCAN, "1 second")
-	field(INAM, "initSubMLIS")
-	field(SNAM, "SubMLIS")
-}
-record(bo, "$(P)caputRecorderRefreshed") {
-	field(DOL, "$(P)caputRecorderSubMLIS CP")
-	field(FLNK, "$(P)caputRecorderRefreshedPut")
-}
-record(bo, "$(P)caputRecorderRefreshedPut") {
-	field(OUT, "$(P)caputRecorderNeedRefresh PP")
-}
 record(bo, "$(P)caputRecorderNeedRefresh") {
 }
 record(bo, "$(P)caputRecorderBlink") {
