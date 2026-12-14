@@ -1140,19 +1140,3 @@ composite {
 	limits {
 	}
 }
-rectangle {
-	object {
-		x=385
-		y=35
-		width=5
-		height=5
-	}
-	"basic attribute" {
-		clr=5
-	}
-	"dynamic attribute" {
-		vis="calc"
-		calc="a"
-		chan="$(P)caputRecorderSubMLIS"
-	}
-}

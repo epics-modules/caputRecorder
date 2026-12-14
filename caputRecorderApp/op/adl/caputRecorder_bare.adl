@@ -305,22 +305,6 @@ polygon {
 		(383,25)
 	}
 }
-rectangle {
-	object {
-		x=380
-		y=35
-		width=5
-		height=5
-	}
-	"basic attribute" {
-		clr=5
-	}
-	"dynamic attribute" {
-		vis="calc"
-		calc="a"
-		chan="$(P)caputRecorderSubMLIS"
-	}
-}
 text {
 	object {
 		x=285

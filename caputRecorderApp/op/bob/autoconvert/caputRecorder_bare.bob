@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--Saved on 2026-12-13 18:02:40 by klang-->
 <display version="2.0.0">
   <name>caputRecorder_bare</name>
   <x>563</x>
@@ -40,16 +41,16 @@
     <y>25</y>
     <width>399</width>
     <height>3</height>
-    <line_color>
-      <color red="10" green="0" blue="184">
-      </color>
-    </line_color>
     <points>
       <point x="1.0" y="1.0">
       </point>
       <point x="397.0" y="1.0">
       </point>
     </points>
+    <line_color>
+      <color red="10" green="0" blue="184">
+      </color>
+    </line_color>
   </widget>
   <widget type="textupdate" version="2.0.0">
     <name>text update #16</name>

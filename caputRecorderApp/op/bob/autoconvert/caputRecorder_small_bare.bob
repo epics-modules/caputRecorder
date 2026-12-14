@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--Saved on 2026-12-13 18:02:40 by klang-->
 <display version="2.0.0">
   <name>caputRecorder_small_bare</name>
   <x>1072</x>
@@ -53,16 +54,16 @@
     <y>25</y>
     <width>399</width>
     <height>3</height>
-    <line_color>
-      <color red="10" green="0" blue="184">
-      </color>
-    </line_color>
     <points>
       <point x="1.0" y="1.0">
       </point>
       <point x="397.0" y="1.0">
       </point>
     </points>
+    <line_color>
+      <color red="10" green="0" blue="184">
+      </color>
+    </line_color>
   </widget>
   <widget type="textupdate" version="2.0.0">
     <name>text update #17</name>
@@ -171,16 +172,16 @@
     <y>95</y>
     <width>399</width>
     <height>3</height>
-    <line_color>
-      <color red="10" green="0" blue="184">
-      </color>
-    </line_color>
     <points>
       <point x="1.0" y="1.0">
       </point>
       <point x="397.0" y="1.0">
       </point>
     </points>
+    <line_color>
+      <color red="10" green="0" blue="184">
+      </color>
+    </line_color>
   </widget>
   <widget type="combo" version="2.0.0">
     <name>menu #45</name>
@@ -331,15 +332,6 @@
     <x>375</x>
     <y>5</y>
     <width>17</width>
-    <line_width>0</line_width>
-    <line_color>
-      <color red="222" green="19" blue="9">
-      </color>
-    </line_color>
-    <background_color>
-      <color red="222" green="19" blue="9">
-      </color>
-    </background_color>
     <points>
       <point x="8.0" y="20.0">
       </point>
@@ -382,6 +374,15 @@
       <point x="8.0" y="20.0">
       </point>
     </points>
+    <line_width>0</line_width>
+    <line_color>
+      <color red="222" green="19" blue="9">
+      </color>
+    </line_color>
+    <background_color>
+      <color red="222" green="19" blue="9">
+      </color>
+    </background_color>
     <rules>
       <rule name="vis_if_not_zero" prop_id="visible" out_exp="false">
         <exp bool_exp="!(pv0!=0)">
@@ -391,31 +392,8 @@
       </rule>
     </rules>
   </widget>
-  <widget type="rectangle" version="2.0.0">
-    <name>rectangle #82</name>
-    <x>380</x>
-    <y>35</y>
-    <width>5</width>
-    <height>5</height>
-    <line_color>
-      <color red="174" green="174" blue="174">
-      </color>
-    </line_color>
-    <background_color>
-      <color red="174" green="174" blue="174">
-      </color>
-    </background_color>
-    <rules>
-      <rule name="vis_calc" prop_id="visible" out_exp="false">
-        <exp bool_exp="!(a)">
-          <value>false</value>
-        </exp>
-        <pv_name>$(P)caputRecorderSubMLIS</pv_name>
-      </rule>
-    </rules>
-  </widget>
   <widget type="label" version="2.0.0">
-    <name>text #86</name>
+    <name>text #82</name>
     <text>PRESS</text>
     <x>355</x>
     <y>105</y>
@@ -441,7 +419,7 @@
     </rules>
   </widget>
   <widget type="label" version="2.0.0">
-    <name>text #90</name>
+    <name>text #86</name>
     <text>REFRESH</text>
     <x>355</x>
     <y>115</y>
