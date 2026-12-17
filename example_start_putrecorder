@@ -12,8 +12,7 @@ eval $output
 
 CAPUTRECORDER_PY=${CAPUTRECORDER}/caputRecorderApp/op/python/caputRecorder.py
 
-arch=`uname -p`
-COMMAND="/APSshare/anaconda/${arch}/bin/python ${CAPUTRECORDER_PY}"
+COMMAND="python3 ${CAPUTRECORDER_PY}"
 
 export PYTHONPATH=${MACROS_PY_DIR}:$PYTHONPATH
 namePrefix=$( echo $PREFIX | sed s/://g )

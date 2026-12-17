@@ -1,4 +1,4 @@
-#!/bin/env python
+#!/bin/env python3
 
 import time
 import epics
@@ -10,7 +10,7 @@ from caputRecorder import _getGlobals
 # The function "_abort" is special: it's used by asTrap to abort an executing
 # macro
 def _abort(prefix):
-	print "aborting"
+	print("aborting")
 	epics.caput(prefix+"AbortScans", "1")
 	epics.caput(prefix+"allstop", "stop")
 	epics.caput(prefix+"scaler1.CNT", "Done")
@@ -57,4 +57,4 @@ def motorscan(motor="m1", start=0, end=1, step=.1):
 
 def testGlobalVars():
 	globals = _getGlobals("xxx:")
-	print "globals='%s'" % globals
+	print("globals='%s'" % globals)

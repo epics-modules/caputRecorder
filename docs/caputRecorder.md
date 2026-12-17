@@ -409,10 +409,10 @@ a macro:
 ```python
 def testGlobals():
     g = _getGlobals("xxx:")
-    print "globals=%s" % g
+    print("globals=%s" % g)
 
     filename = g['filename']
-    print "filename = ", filename
+    print("filename = ", filename)
 ```
 
 ## Deployment

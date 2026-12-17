@@ -15,6 +15,10 @@ nav_order: 2
 
 ## Release 1-7-7
 
+- **`caputRecorder.py` now requires Python 3** -- The script and
+  `example_macros.py` were ported to Python 3 and no longer run under Python 2.
+  Launch scripts must invoke a Python 3 interpreter with PyEpics installed.
+
 - **Removed subMLIS.c and the MLIS-introspection refresh mechanism** --
   Deleted `subMLIS.c`, the `caputRecorderSubMLIS` sub record, and the
   `caputRecorderRefreshed`/`caputRecorderRefreshedPut` chain records. These

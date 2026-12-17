@@ -1,17 +1,21 @@
-# This should be executed as "python caputRecorder.py", so it doesn't make a
-# .pyc file, because this directory might be in a read-only file system
+# This should be executed as "python caputRecorder.py".  Python 3 writes byte
+# cache into a __pycache__ directory; if this directory is in a read-only file
+# system, run the interpreter with -B to suppress it.
 
 import sys
 import threading
-import thread
+import _thread as thread
 import epics
 import time
 import copy
-import Queue
+import queue as Queue
 import keyword
 import string
 import shutil
 import os
+import io
+import importlib
+import binascii
 
 # trial support for global variables
 def _getGlobals(prefix, debug=False):
@@ -40,9 +44,9 @@ macros = None
 macroFileName = "macros.py"
 
 # convert commas to spaces
-commaToSpaceTable = string.maketrans(",", " ")
+commaToSpaceTable = str.maketrans(",", " ")
 # legal characters for function names
-legalChars = string.letters + string.digits + "_"
+legalChars = string.ascii_letters + string.digits + "_"
 
 wake = threading.Event()
 debug = 0
@@ -67,7 +71,7 @@ doSelectFile = 0
 executeLevel = 0
 postponeStop = 0
 
-from inspect import getmembers, isfunction, getargspec
+from inspect import getmembers, isfunction, getfullargspec
 maxArgs = 20
 
 maxMacroMenus = 6
@@ -139,12 +143,12 @@ def makeCommandMonitorList(prefixStrings):
 	global prefix, commandMonitorList
 	pstring = prefixStrings.translate(commaToSpaceTable)
 	userPrefixes = pstring.split(" ")
-	if debug: print "userPrefixes=", userPrefixes
+	if debug: print("userPrefixes=", userPrefixes)
 	if userPrefixes and userPrefixes[0]:
 		commandMonitorList = []
 		for p in userPrefixes:
 			if p: commandMonitorList.append(p+"caputRecorderCommand")
-	if debug: print "makeCommandMonitorList: commandMonitorList=", commandMonitorList
+	if debug: print("makeCommandMonitorList: commandMonitorList=", commandMonitorList)
 
 ########################################################################
 ## Respond to monitors from command and comment PVs
@@ -165,17 +169,17 @@ def calcAllowed(char_value):
 
 def usersMonFunc(pvname, value, char_value, **kwd):
 	global debug, allowedUsers, forbiddenUsers
-	if debug: print "usersMonFunc: char_value='%s'" % char_value
+	if debug: print("usersMonFunc: char_value='%s'" % char_value)
 	(allowedUsers, forbiddenUsers) = calcAllowed(char_value)
 	if (debug):
-		print "allowedUsers='%s', forbiddenUsers='%s'\n" % (allowedUsers, forbiddenUsers)
+		print("allowedUsers='%s', forbiddenUsers='%s'\n" % (allowedUsers, forbiddenUsers))
 
 def hostsMonFunc(pvname, value, char_value, **kwd):
 	global debug, allowedHosts, forbiddenHosts
-	if debug: print "hostsMonFunc: char_value='%s'" % char_value
+	if debug: print("hostsMonFunc: char_value='%s'" % char_value)
 	(allowedHosts, forbiddenHosts) = calcAllowed(char_value)
 	if (debug):
-		print "allowedHosts='%s', forbiddenHosts='%s'\n" % (allowedHosts, forbiddenHosts)
+		print("allowedHosts='%s', forbiddenHosts='%s'\n" % (allowedHosts, forbiddenHosts))
 
 ########################################################################
 ## Respond to monitors from command, comment, and delay PVs
@@ -183,11 +187,11 @@ def hostsMonFunc(pvname, value, char_value, **kwd):
 
 def commandMonFunc(pvname, value, char_value, **kwd):
 	global debug, macroFile, prefix, msgQueue, recordingActive
-	if debug: print "commandMonFunc: char_value='%s'" % char_value
+	if debug: print("commandMonFunc: char_value='%s'" % char_value)
 	if recordingActive:
 		msgQueue.put((MSG_COMMAND, char_value))
 	else:
-		if debug: print "commandMonFunc: char_value='%s' while recordingActive==False" % char_value
+		if debug: print("commandMonFunc: char_value='%s' while recordingActive==False" % char_value)
 
 def commentMonFunc(pvname, value, char_value, **kwd):
 	global debug, macroFile, msgQueue
@@ -201,7 +205,7 @@ def delayMonFunc(pvname, value, char_value, **kwd):
 ## execute selected macro
 def executeMacroMonFunc(pvname, value, char_value, **kwd):
 	global debug, macroFile, msgQueue
-	if debug: print "executeMacroMonFunc: char_value=%s" % char_value
+	if debug: print("executeMacroMonFunc: char_value=%s" % char_value)
 	msgQueue.put((MSG_DO, char_value))
 
 def hostMatch(thisHost, hostList):
@@ -223,9 +227,9 @@ def userHostAllowed(user, host):
 	global allowedHosts, forbiddenHosts, allowedUsers, forbiddenUsers
 
 	if debug:
-		print "userHostAllowed: user=%s, host=%s" % (user, host)
-		print "userHostAllowed: allowedHosts=%s" % allowedHosts
-		print "userHostAllowed: allowedUsers=%s" % allowedUsers
+		print("userHostAllowed: user=%s, host=%s" % (user, host))
+		print("userHostAllowed: allowedHosts=%s" % allowedHosts)
+		print("userHostAllowed: allowedUsers=%s" % allowedUsers)
 
 	if allowedHosts and not hostMatch(host, allowedHosts):
 		return False
@@ -278,7 +282,7 @@ def writer():
 
 	while(1):
 		(msg, char_value) = msgQueue.get()
-		if debug: print "writer: type=%d, char_value='%s'" % (msg, char_value)
+		if debug: print("writer: type=%d, char_value='%s'" % (msg, char_value))
 		if executeLevel and (msg != MSG_DO):
 			continue
 		if not connected:
@@ -286,7 +290,7 @@ def writer():
 		if msg == MSG_COMMAND:
 			now = time.time()
 			if timeOfLastPut:
-				if debug: print "writer: recordTiming = %d" % recordTiming
+				if debug: print("writer: recordTiming = %d" % recordTiming)
 				dt = now - timeOfLastPut
 				if recordTiming and dt>0:
 					macroFile.write("\ttime.sleep(%.3f)\n" % dt)
@@ -298,11 +302,11 @@ def writer():
 			except:
 				try:
 					(pvname,value) = char_value.split(',')
-					print "caputRecorder: could not extract pvname,value,user@host"
+					print("caputRecorder: could not extract pvname,value,user@host")
 					macroFile.write("\t# unrecorded write to %s\n" % pvname)
 					macroFile.flush()
 				except:
-					print "caputRecorder: could not extract pvname"
+					print("caputRecorder: could not extract pvname")
 					macroFile.write("\t# unrecorded write to unknown PV\n")
 					macroFile.flush()
 				recordablePV = 0
@@ -316,7 +320,7 @@ def writer():
 				allowed = True
 				if user_host:
 					(user, host) = user_host.split("@")
-					if debug: print "writer: user=%s, host=%s" % (user, host)
+					if debug: print("writer: user=%s, host=%s" % (user, host))
 					allowed = userHostAllowed(user, host)
 				if allowed:
 					# If DBF_UCHAR (TPRO, DISP, PROC, UDF, syn.AQR, mbbiDirect.Bn), write int value to avoid bug in PyEpics 3.4.2
@@ -344,7 +348,7 @@ def writer():
 			macroFile.flush()
 			epics.caput(prefix+"caputRecorderAddDelayCmd", 0)
 		elif msg == MSG_DO:
-			if debug: print "writer:MSG_DO, char_value='%s'" % char_value
+			if debug: print("writer:MSG_DO, char_value='%s'" % char_value)
 			try:
 				busy = epics.caget(prefix+"caputRecorderMacroRecording")
 			except:
@@ -370,7 +374,8 @@ def writer():
 					# get argument types from default_vals
 					try:
 						func = macroFunctions[macroFunctionNames.index(funcName)]
-						(args, vdummy, kdummy, default_vals) = getargspec(func)
+						spec = getfullargspec(func)
+						default_vals = spec.defaults
 					except:
 						func = None
 						default_vals = None
@@ -410,7 +415,7 @@ def writer():
 					if executeLevel==0:
 						epics.caput(prefix+"caputRecorderUserMessage", "")
 						if postponeStop:
-							if debug: print "writer: executing postponed Stop"
+							if debug: print("writer: executing postponed Stop")
 							doStopMacro = 1
 							postponeStop = 0
 							wake.set()
@@ -467,7 +472,7 @@ def startMacro():
 		return
 	# function name must start with a letter
 	macroName = ""
-	if tryMacroName[0] not in string.letters:
+	if tryMacroName[0] not in string.ascii_letters:
 		macroName = "a"
 	# function name must consist of letters, digits, and underscores
 	for c in tryMacroName:
@@ -483,9 +488,9 @@ def startMacro():
 		return
 	# See of function name is already defined
 	appending = False
-	if debug: print "startMacro: ifMacroExists=", ifMacroExists
+	if debug: print("startMacro: ifMacroExists=", ifMacroExists)
 	if macroName in macroFunctionNames:
-		if debug: print"ifMacroExists=%s" % ifMacroExists
+		if debug: print("ifMacroExists=%s" % ifMacroExists)
 		if ifMacroExists=="Fail":
 			epics.caput(prefix+"caputRecorderUserMessage", "*** macro name is already in use")
 			epics.caput(prefix+"caputRecorderMacroStopStart", 0)
@@ -544,7 +549,7 @@ def startMacro():
 		try:
 			epics.camonitor(pv,callback=commandMonFunc)
 		except:
-			print "Can't monitor '%s'" % pv
+			print("Can't monitor '%s'" % pv)
 	recordingActive = True
 
 def endMacro():
@@ -571,7 +576,7 @@ def endMacro():
 
 	epics.caput(prefix+"caputRecorderMacroRecording", 0)
 	epics.caput(prefix+"caputRecorderUserMessage", "Done")
-	if (not macroFile or not isinstance(macroFile, file)):
+	if (not macroFile or not isinstance(macroFile, io.IOBase)):
 		print("no macro is being recorded\n")
 		return
 	macroFile.write("\n")
@@ -601,9 +606,9 @@ def reloadMacros():
 	global _macroFunctionNames, _macroFunctions, connected
 	global refreshRepulseUntil
 
-	if debug: print "reloadMacros:entry"
+	if debug: print("reloadMacros:entry")
 	if not connected:
-		if debug: print "reloadMacros:not connected"
+		if debug: print("reloadMacros:not connected")
 		return
 
 	success = 0
@@ -613,20 +618,20 @@ def reloadMacros():
 	macroFunctionNames = []
 	macroFunctions = []
 
-	if debug: print "reloadMacros: dir(macros)=", dir(macros)
+	if debug: print("reloadMacros: dir(macros)=", dir(macros))
 	try:
-		reload(macros)
+		importlib.reload(macros)
 		success = 1
 	except:
 		epics.caput(prefix+"caputRecorderUserMessage", "Macro file contains error(s)")
-	if debug: print "reloadMacros: dir(macros)=", dir(macros)
+	if debug: print("reloadMacros: dir(macros)=", dir(macros))
 
 	# erase menu strings
 	epics.caput(prefix+"caputRecorderClearMacros", 1, wait=True, timeout=5)
 
 	if success:
 		functions = [o for o in getmembers(macros) if isfunction(o[1])]
-		if debug: print "reloadMacros:functions=", functions
+		if debug: print("reloadMacros:functions=", functions)
 		(_macroFunctionNames, _macroFunctions) = zip(*functions)
 		# don't add functions whose names begin with '_' to function menu
 		macroFunctionNames = list(copy.deepcopy(_macroFunctionNames))
@@ -638,12 +643,12 @@ def reloadMacros():
 				del macroFunctions[i]
 			else:
 				i += 1
-		if debug: print "reloadMacros:macroFunctionNames=", macroFunctionNames
+		if debug: print("reloadMacros:macroFunctionNames=", macroFunctionNames)
 		i = 0
 		numItems = [0]*maxMacroMenus
 		itemNames = [""]*16*maxMacroMenus
 		for (name, func, field) in zip(macroFunctionNames, macroFunctions, menuFields*maxMacroMenus):
-			menu = i/len(menuFields) + 1
+			menu = i//len(menuFields) + 1
 			epics.caput(prefix + ("caputRecorderMacros%d." % menu) + field, name)
 			i += 1
 			numItems[menu] += 1
@@ -691,14 +696,16 @@ def selectMacro():
 	except:
 		func = None
 
-	if debug: print macroFunctionNames
-	if debug: print "func=", func
+	if debug: print(macroFunctionNames)
+	if debug: print("func=", func)
 	# erase arg names and values
 	epics.caput(prefix + "caputRecorderClearArgs", "1")
 
 	# write arg names and values
 	if (func):
-		(args, v, k, vals) = getargspec(func)
+		spec = getfullargspec(func)
+		args = spec.args
+		vals = spec.defaults
 		if vals:
 			args_with_vals = args[-len(vals):]
 		if len(args) > 0:
@@ -722,7 +729,7 @@ def abortMacroMonFunc(pvname, value, char_value, **kwd):
 	if not connected:
 		return
 
-	if debug: print "abortMacroMonFunc: value=%d\n" % value
+	if debug: print("abortMacroMonFunc: value=%d\n" % value)
 	if value:
 		doAbortMacro = 1
 		if executingMacro:
@@ -741,7 +748,8 @@ def executeMacro():
 	funcName = epics.caget(prefix+"caputRecorderMacro")
 	try:
 		func = macroFunctions[macroFunctionNames.index(funcName)]
-		(args, vdummy, kdummy, default_vals) = getargspec(func)
+		spec = getfullargspec(func)
+		default_vals = spec.defaults
 	except:
 		executingMacro = 0
 		return
@@ -753,11 +761,11 @@ def executeMacro():
 	else:
 		commandString = ""
 	commandString += "macros.%s(" % funcName
-	numArgs = len(getargspec(func)[0])
+	numArgs = len(spec.args)
 	for j in range(min(maxArgs, numArgs)):
 		if j>0:
 			commandString += ","
-		commandString += getargspec(func)[0][j]+"="
+		commandString += spec.args[j]+"="
 		argValue = epics.caget(prefix+("caputRecorderArg%dValue" % (j+1)), as_string=True)
 
 		# if arg type is string, make sure argValue contains quotes
@@ -766,21 +774,21 @@ def executeMacro():
 
 		commandString += argValue
 	commandString += ")"
-	if debug: print "commandString='%s'" % commandString
+	if debug: print("commandString='%s'" % commandString)
 	try:
 		executingMacro = 1
 		exec(commandString)
 	except KeyboardInterrupt:
-		if debug: print "executeMacro:exception: KeyboardInterrupt"
+		if debug: print("executeMacro:exception: KeyboardInterrupt")
 		if "_abort" in _macroFunctionNames:
 			eval("macros._abort(prefix)")
 	except:
 		if doAbortMacro:
-			if debug: print "executeMacro:exception: KeyboardInterrupt"
+			if debug: print("executeMacro:exception: KeyboardInterrupt")
 			if "_abort" in _macroFunctionNames:
 				eval("macros._abort(prefix)")
 		else:
-			print "error executing '%s'\n" % commandString
+			print("error executing '%s'\n" % commandString)
 	executingMacro = 0
 
 
@@ -801,13 +809,13 @@ def startStringMonFunc(pvname, value, char_value, **kwd):
 
 def onConnectionChange(pvname=None, conn= None, **kws):
 	global debug, connected, doReloadMacros, wake
-	if debug: print 'onConnectionChange: PV connection status changed: %s %s\n' % (pvname,  repr(conn))
+	if debug: print('onConnectionChange: PV connection status changed: %s %s\n' % (pvname,  repr(conn)))
 	if conn:
 		# wait for initial monitors to come in before allowing writer() to act on them
 		if connected == False:
 			#time.sleep(1)
 			connected = True
-			if debug: print 'onConnectionChange: doReloadMacros=1\n'
+			if debug: print('onConnectionChange: doReloadMacros=1\n')
 			doReloadMacros = 1
 			wake.set()
 	else:
@@ -830,7 +838,7 @@ def heartbeat():
 		else:
 			disconnectTime += waitTime
 			if disconnectTime > maxDisconnectTime:
-				if debug: print "caputRecorder: exiting"
+				if debug: print("caputRecorder: exiting")
 				exitProgram = 1
 				wake.set()
 
@@ -883,11 +891,11 @@ def start():
 	users = epics.caget(prefix+"caputRecorderUsers", as_string=True)
 	(allowedUsers, forbiddenUsers) = calcAllowed(users)
 	if (debug):
-		print "allowedUsers='%s', forbiddenUsers='%s'" % (allowedUsers, forbiddenUsers)
+		print("allowedUsers='%s', forbiddenUsers='%s'" % (allowedUsers, forbiddenUsers))
 	hosts = epics.caget(prefix+"caputRecorderHosts", as_string=True)
 	(allowedHosts, forbiddenHosts) = calcAllowed(hosts)
 	if (debug):
-		print "allowedHosts='%s', forbiddenHosts='%s'" % (allowedHosts, forbiddenHosts)
+		print("allowedHosts='%s', forbiddenHosts='%s'" % (allowedHosts, forbiddenHosts))
 
 	# heartbeat
 	heartbeatThread = threading.Thread(target=heartbeat)
@@ -907,26 +915,26 @@ def start():
 			pass
 
 		if wake.is_set():
-			if debug: print "start: wake.is_set()"
+			if debug: print("start: wake.is_set()")
 			wake.clear()
 		if doStartMacro:
-			if debug: print "start: doStartMacro=True"
+			if debug: print("start: doStartMacro=True")
 			doStartMacro=0
 			startMacro()
 		if doStopMacro:
-			if debug: print "start: doStopMacro=True"
+			if debug: print("start: doStopMacro=True")
 			doStopMacro = 0
 			endMacro()
 		if doReloadMacros:
-			if debug: print "start: doReloadMacros=True"
+			if debug: print("start: doReloadMacros=True")
 			doReloadMacros = 0
 			reloadMacros()
 		if doSelectMacro:
-			if debug: print "start: doSelectMacro=True"
+			if debug: print("start: doSelectMacro=True")
 			doSelectMacro = 0
 			selectMacro()
 		if doexecuteMacro:
-			if debug: print "start: doexecuteMacro=True"
+			if debug: print("start: doexecuteMacro=True")
 			executeMacro()
 			doexecuteMacro = 0
 			epics.caput(prefix+"caputRecorderExecuteMacro", 0)
@@ -944,10 +952,10 @@ def start():
 			if HAVE_FILE_SELECTOR:
 				app = wx.App()
 				path = wx.FileSelector("Choose a file", default_path=defaultPath,
-					default_filename=defaultFile, flags=wx.OPEN)
+					default_filename=defaultFile, flags=wx.FD_OPEN)
 				(defaultPath, defaultFile) = os.path.split(path)
 				app.Destroy()
-				if debug: print "path='%s', defaultPath='%s', defaultFile='%s'" % (path, defaultPath, defaultFile)
+				if debug: print("path='%s', defaultPath='%s', defaultFile='%s'" % (path, defaultPath, defaultFile))
 				epics.caput(prefix+"caputRecorderGbl_filepath", defaultPath)
 				epics.caput(prefix+"caputRecorderGbl_filename", defaultFile)
 		if exitProgram:
@@ -997,14 +1005,14 @@ def ifMacroExistsMonFunc(pvname, value, char_value, **kwd):
 	
 def editMacrosMonFunc(pvname, value, char_value, **kwd):
 	global debug, wake, macroFileName, doEditMacros
-	if debug: print "editMacrosMonFunc: entry"
+	if debug: print("editMacrosMonFunc: entry")
 	if value:
 		doEditMacros = value
 		wake.set()
 
 def selectFileMonFunc(pvname, value, char_value, **kwd):
 	global debug, wake, doSelectFile
-	if debug: print "selectFileMonFunc: entry"
+	if debug: print("selectFileMonFunc: entry")
 	if value:
 		doSelectFile = value
 		wake.set()
@@ -1022,7 +1030,7 @@ def go(argv=[]):
 		prefix = argv[0]
 		commandMonitorList = [prefix+"caputRecorderCommand"]
 	else:
-		print usage
+		print(usage)
 		return
 
 	if len(argv) > 1:
@@ -1031,7 +1039,7 @@ def go(argv=[]):
 				macroFileName = arg
 			else:
 				commandMonitorList.append(arg+"caputRecorderCommand")
-	if debug: print "initial commandMonitorList", commandMonitorList
+	if debug: print("initial commandMonitorList", commandMonitorList)
 
 	# see if prefix+"caputRecorderCommand" exists
 	#default_commandPV = epics.PV(prefix+"caputRecorderCommand", timeout=2)
@@ -1062,7 +1070,7 @@ def go(argv=[]):
 	# Defend against user hammering on the "(re)start caputRecorder" button, launching
 	# multiple copies of caputRecorder that will have the same time string, by appending
 	# a string of random hex digits.
-	startString = time.strftime("%c_") + os.urandom(3).encode('hex')
+	startString = time.strftime("%c_") + binascii.hexlify(os.urandom(3)).decode()
 	epics.caput(prefix+"caputRecorderStartTime", startString)
 	stop()
 	start()
