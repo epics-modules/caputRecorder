@@ -7,6 +7,7 @@ cfg/
 /db/
 dbd/
 html/
+__pycache__/
 include/
 iocsh/
 lib/
